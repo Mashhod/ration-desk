@@ -1,7 +1,7 @@
-# Spec: Distribution day
+﻿# Spec: Distribution day
 
 - Feature: 03 Distribution
-- Status: Draft
+- Status: Done
 
 > A spec says WHAT and WHY. No code, file names or libraries.
 
@@ -16,17 +16,17 @@ Volunteers need a safe way to give ration on distribution day without duplicates
 
 ## 3. Rules
 
-### Logic & Business Rules (R16–R21)
+### Logic & Business Rules (R16â€“R21)
 - R16: Only families with eligibility status **eligible** can receive ration. Families with status **review** are refused with a clear message that a supervisor must check first and no ration can be given yet. Families with status **not eligible** are refused with a clear message that the family is not eligible. No stock changes and no distribution record are created when refused.
 - R17: A CNIC that is not registered is refused with a clear message that the CNIC is not registered. No stock changes and no distribution record are created.
 - R18: A family may receive ration only once per calendar month. The month is determined by the `YYYY-MM` of the distribution date. If the same registered family has already received ration in that calendar month, refuse with a clear message that the family has already received ration this month. No stock changes and no second distribution record are created.
-- R19: An eligible family receives the package for its family size (Small: 1–4 members = Flour 10 kg, Rice 5 kg, Sugar 2 kg, Oil 2 litres, Daal 2 kg; Large: 5 or more members = Flour 20 kg, Rice 10 kg, Sugar 4 kg, Oil 4 litres, Daal 4 kg). Before giving ration, the system checks every required item. If any item has insufficient stock, refuse with a clear insufficient-stock message and change nothing.
+- R19: An eligible family receives the package for its family size (Small: 1â€“4 members = Flour 10 kg, Rice 5 kg, Sugar 2 kg, Oil 2 litres, Daal 2 kg; Large: 5 or more members = Flour 20 kg, Rice 10 kg, Sugar 4 kg, Oil 4 litres, Daal 4 kg). Before giving ration, the system checks every required item. If any item has insufficient stock, refuse with a clear insufficient-stock message and change nothing.
 - R20: When a distribution succeeds, the system reduces stock by exactly the distributed package quantities (Flour, Rice, Sugar, Oil, Daal). Stock is reduced only after all checks pass; a failed attempt changes no stock.
 - R21: Every successful distribution gets a unique slip number. The slip number is a whole number that starts at 1 and increases by 1 for each successful distribution. The slip number is shown to the volunteer and stored in the distribution record. Refused attempts do not consume a slip number.
 
-### Distribution decision & recording rules (supporting R16–R21)
+### Distribution decision & recording rules (supporting R16â€“R21)
 - D1: The distribution check uses the registered family record (CNIC, head-of-family name, family members, eligibility status), current stock, and the distribution date (`YYYY-MM-DD`). The CNIC is the family identifier; the full CNIC is never shown on screen (masked in the `42101-*******-1` style).
-- D2: Check priority is deterministic: R17 not registered → R16 eligibility/review → R18 already received this month → R19 insufficient stock. The first failing check stops the attempt, shows its clear message, and saves nothing (no stock change, no slip number, no history record).
+- D2: Check priority is deterministic: R17 not registered â†’ R16 eligibility/review â†’ R18 already received this month â†’ R19 insufficient stock. The first failing check stops the attempt, shows its clear message, and saves nothing (no stock change, no slip number, no history record).
 - D3: A successful distribution creates a history record containing at least: slip number, distribution date (`YYYY-MM-DD`), masked CNIC, head-of-family name, family size/package type, and quantities given for all 5 items.
 - D4: A refused attempt creates no slip number and no history record.
 
@@ -55,7 +55,7 @@ Volunteers need a safe way to give ration on distribution day without duplicates
 - R18-b (boundary - next calendar month): Given eligible family "Ayesha Khan" (`42101-1234567-1`) successfully received ration on 2026-12-31, when a volunteer attempts distribution for the same CNIC on 2027-01-01 and stock is sufficient, then the distribution succeeds and a new slip number is created.
 
 ### R19 - Correct package and insufficient-stock refusal
-- R19-a (small package, 1–4 members): Given eligible family "Ayesha Khan" has 4 members and stock is Flour 10, Rice 5, Sugar 2, Oil 2, Daal 2, when distribution succeeds on 2026-12-15, then the required package is Small (Flour 10, Rice 5, Sugar 2, Oil 2, Daal 2).
+- R19-a (small package, 1â€“4 members): Given eligible family "Ayesha Khan" has 4 members and stock is Flour 10, Rice 5, Sugar 2, Oil 2, Daal 2, when distribution succeeds on 2026-12-15, then the required package is Small (Flour 10, Rice 5, Sugar 2, Oil 2, Daal 2).
 - R19-b (large package, 5+ members): Given eligible family "Imran Ali" (`42501-4444444-4`) has 5 members and stock is Flour 20, Rice 10, Sugar 4, Oil 4, Daal 4, when distribution succeeds on 2026-12-15, then the required package is Large (Flour 20, Rice 10, Sugar 4, Oil 4, Daal 4).
 - R19-c (insufficient stock - refuse, change nothing): Given eligible family "Imran Ali" has 5 members (Large package needs Flour 20, Rice 10, Sugar 4, Oil 4, Daal 4) and stock is Flour 20, Rice 10, Sugar 3, Oil 4, Daal 4, when a volunteer attempts distribution on 2026-12-15, then it is refused with a clear insufficient-stock message, stock remains Flour 20, Rice 10, Sugar 3, Oil 4, Daal 4, and no slip/history record is created.
 - R19-d (boundary - exactly enough): Given an eligible small family needs Flour 10, Rice 5, Sugar 2, Oil 2, Daal 2 and stock is exactly Flour 10, Rice 5, Sugar 2, Oil 2, Daal 2, when distribution succeeds, then stock becomes Flour 0, Rice 0, Sugar 0, Oil 0, Daal 0.
@@ -89,7 +89,7 @@ Volunteers need a safe way to give ration on distribution day without duplicates
 - Duplicate submit / double-click on distribute action: must not create two distributions or two slips for the same family in the same calendar month (UI disables action while submitting; logic enforces R18).
 - Distribution date missing or invalid format: refuse with clear validation message (no record, no stock change).
 - Empty CNIC lookup: do not run distribution; show clear validation message.
-- Family has 1–4 members => Small package; 5 or more members => Large package (boundary at 4 and 5).
+- Family has 1â€“4 members => Small package; 5 or more members => Large package (boundary at 4 and 5).
 - Full CNIC must never appear in lookup results, summary, alerts, or history.
 
 ## 6. Not included
@@ -104,7 +104,7 @@ Volunteers need a safe way to give ration on distribution day without duplicates
 ## 7. Questions and client answers
 | Question | Client's answer |
 |---|---|
-| Should we add a login page to the application? | Yes. (Handle as a separate spec-driven feature per AGENTS.md; not part of R1–R15 or R16–R21.) |
+| Should we add a login page to the application? | Yes. (Handle as a separate spec-driven feature per AGENTS.md; not part of R1â€“R15 or R16â€“R21.) |
 | Should we integrate a database for persistent storage? | Yes. (Handle as a separate spec-driven feature per AGENTS.md; requires explicit approval before adding packages/env vars like `DATABASE_URL`.) |
 | Should we add functionality to edit and delete registered families? | Yes. (Handle as a separate spec-driven feature unless decided otherwise.) |
 | Should we add SMS and WhatsApp notifications/messages? | Yes. (Handle as a separate spec-driven feature unless decided otherwise.) |
@@ -113,7 +113,7 @@ Volunteers need a safe way to give ration on distribution day without duplicates
 | Does "once a month" (R18) mean calendar month or 30-day cooldown? | Confirmed: calendar month (`YYYY-MM` of the distribution date). |
 | What distribution date is used by logic and UI? | Confirmed: logic accepts `YYYY-MM-DD`; UI defaults to today's date and allows the volunteer to confirm or change it. |
 | What is the slip number format (R21)? | Confirmed: unique incrementing whole number per successful distribution (`1, 2, 3...`), increasing by 1 each time. |
-| If multiple checks fail, which message is shown first? | Confirmed: R17 not registered → R16 eligibility/review → R18 already received this month → R19 insufficient stock. The first failing check stops the attempt, shows its message, and saves nothing. |
+| If multiple checks fail, which message is shown first? | Confirmed: R17 not registered â†’ R16 eligibility/review â†’ R18 already received this month â†’ R19 insufficient stock. The first failing check stops the attempt, shows its message, and saves nothing. |
 
 ## 8. Change log
-- v1 (2026-12-15): first draft for Feature 3 (Distribution, R16–R21) including UI/UX and responsive requirements, with client confirmations recorded.
+- v1 (2026-12-15): first draft for Feature 3 (Distribution, R16â€“R21) including UI/UX and responsive requirements, with client confirmations recorded.
