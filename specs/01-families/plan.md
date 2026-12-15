@@ -5,33 +5,26 @@
 > A plan says HOW. Do not add new rules here. If a rule is missing, add it to the spec first.
 
 ## 1. Approach
-- Build Feature 01 (Families) only: implement the family-related parts of the existing contract in `lib/ration-desk.ts` (`maskCnic`, and the `registerFamily` / `getFamily` / `getData` behavior of `createRationDesk`). Keep all rules in `lib/ration-desk.ts` (no React, no storage, no UI, no DB/auth).
-- Write tests first in `tests/01-families.test.ts` (Vitest), one test per acceptance criterion (R1-a..R10-c), using made-up data only. Then implement the minimal rule logic to pass them.
-- `registerFamily` validates inputs in a clear order, checks for duplicate CNIC (R7), computes eligibility (R8), saves only when everything is valid (R10), and returns `{ ok: true, status }` or `{ ok: false, error }`. `maskCnic` returns the masked CNIC for display (R9).
-- Build the Families page (`app/families/page.tsx`) to register a family and show the saved families list with masked CNICs and status; the page calls the lib functions and handles storage/state (lib stays pure).
-- R8 rounding decision (confirmed): use exact comparison (no rounding). Compute `incomePerPerson = income / members` and compare directly to 8000/12000 thresholds.
-- UI/UX (confirmed): Next.js App Router + Tailwind CSS v4 for styling (approval recorded in spec). Build a clean, accessible, responsive UI for home/families without changing business rules.
+Write one Vitest test for every acceptance criterion (R1-a through R10-c) in `tests/01-families.test.ts` first, using made-up names, CNICs and phone numbers, then build only the family parts of the existing contract in `lib/ration-desk.ts` (`maskCnic`, and `registerFamily` / `getFamily` / `getData` / desk state). Keep `lib/ration-desk.ts` pure: rules only, no React, storage, database or auth code. Build the home and Families screens so they call the lib functions and own only form/list UI state; they never re-implement R1–R10. Use the confirmed exact comparison (`income / members`, no rounding) for R8, and the approved Tailwind CSS v4 setup for a clean, accessible, responsive UI.
 
 ## 2. Files
 | File | New or changed | What it does |
 |---|---|---|
-| `specs/01-families/spec.md` | Changed | Feature rules and acceptance criteria (WHAT/WHY), plus UI/UX requirements and confirmed decisions. |
-| `specs/01-families/plan.md` | Changed | This plan (HOW) for Feature 01, including frontend/UI approach. |
-| `specs/01-families/tasks.md` | Changed | Small, ordered tasks for Feature 01, including UI/UX/responsive tasks. |
-| `tests/01-families.test.ts` | New/Changed | Vitest tests for R1–R10, one test per acceptance criterion, using the contract names. |
-| `lib/ration-desk.ts` | Changed | Implement `maskCnic` and family-related desk behavior (`registerFamily`, `getFamily`, `getData`, and desk state) per spec; keep contract names/inputs/outputs unchanged. |
-| `app/globals.css` | Changed | Global styles and Tailwind v4 entrypoint (`@import "tailwindcss"`) plus small base styles/tokens. |
-| `app/layout.tsx` | Changed | Shared app shell/layout styling (max-width container, readable defaults). |
-| `app/page.tsx` | Changed | Home page with clear navigation to Families. |
-| `app/families/page.tsx` | New/Changed | Families screen UI: form, clear error/success messages, and registered-families list showing masked CNIC + status. |
+| `specs/01-families/spec.md` | Changed | Source of rules R1–R10, acceptance criteria and UI/UX requirements (WHAT/WHY). |
+| `specs/01-families/plan.md` | Changed | This plan (HOW). |
+| `specs/01-families/tasks.md` | Changed | Small, ordered tasks: tests first, then lib code, then UI. |
+| `tests/01-families.test.ts` | New/Changed | One Vitest test per acceptance criterion (R1-a..R10-c) using contract names. |
+| `lib/ration-desk.ts` | Changed | Implement `maskCnic` and family desk behavior; keep all names, inputs and outputs unchanged. |
+| `app/globals.css` | Changed | Tailwind v4 entrypoint (`@import "tailwindcss"`) and small base styles. |
+| `app/layout.tsx` | Changed | Shared app shell: content width, padding, background/text defaults. |
+| `app/page.tsx` | Changed | Home page with title, purpose text and a visible link to Families. |
+| `app/families/page.tsx` | New/Changed | Families screen: registration form, feedback messages and list with masked CNICs. |
 | `postcss.config.mjs` | New (if approved) | PostCSS config for Tailwind v4. |
-| `package.json` / `package-lock.json` | Changed (if approved) | Add Tailwind/PostCSS dev dependencies only after explicit approval. |
+| `package.json` / `package-lock.json` | Changed (if approved) | Tailwind/PostCSS dev dependencies only after explicit approval. |
 
 ## 3. Data
-<!-- What do we store? Show its shape with one example. -->
-We store desk data as a plain object (no DB in this feature). It holds the registered families keyed/identified by CNIC. `createRationDesk(saved?)` restores from this data and `getData()` returns it. (Exact in-memory structure is an implementation detail; it must round-trip through `getData()`/`createRationDesk(saved)`.)
+Desk data is a plain in-memory object; no database in this feature. `createRationDesk(saved?)` restores it and `getData()` returns it, so data round-trips through those two functions. Families are identified by their full CNIC for duplicate checks (R7), but any display value is masked with `maskCnic` (R9). Status is one of `eligible`, `review`, `not_eligible` (R8). Stock, distribution and report data belong to other features.
 
-Example shape (conceptual):
 ```json
 {
   "families": [
@@ -47,119 +40,70 @@ Example shape (conceptual):
   ]
 }
 ```
-Notes:
-- The full CNIC is stored in data for identity/duplicate checks, but any on-screen display uses `maskCnic` (R9).
-- `status` is one of `"eligible" | "review" | "not_eligible"` (R8).
-- Stock/distribution/report data is not part of Feature 01 (other features).
 
 ## 4. Functions
 | Function | Input | Output | Rules |
 |---|---|---|---|
-| `maskCnic` | `cnic: string` (format `42101-1234567-1`) | `string` like `42101-*******-1` | R9. Never expose full CNIC on screen; mask middle 7 digits. |
-| `createRationDesk` | optional `saved?: DeskData` | `RationDesk` | Contract. Restores saved data when provided; each desk keeps its own data (no sharing). |
-| `registerFamily` (on desk) | `input: FamilyInput` (`name, cnic, phone, area, members, income`) | `Result<{ status: Status }>` | R1–R8, R10. Validate all fields, reject duplicates, compute status by income-per-person using exact comparison (`income / members`, no rounding), save nothing on any error, return clear error message. |
-| `getFamily` (on desk) | `cnic: string` | `Family \| undefined` | Supports tests/lookup. Returns the saved family (including status) or `undefined` if not found. Must not be used by UI to display an unmasked CNIC. |
-| `getData` (on desk) | none | `DeskData` | Contract. Returns current desk data for saving/restoring. |
-| `addStock` / `getStock` / `getLowStockItems` / `distribute` / `getMonthlyReport` (on desk) | per contract | per contract | Not Feature 01 behavior; keep contract names. Implement only when their feature specs/tasks require it (do not break Families). |
+| `maskCnic(cnic)` | `cnic: string`, format `42101-1234567-1` | `string`, e.g. `42101-*******-1` | R9. Hide the middle 7 digits; never expose a full CNIC on screen. |
+| `createRationDesk(saved?)` | optional `saved?: DeskData` | `RationDesk` | Contract. Restores saved data; each desk keeps its own families (no sharing). |
+| `registerFamily(input)` | `FamilyInput`: name, cnic, phone, area, members, income | `Result<{ status: Status }>` | R1–R8, R10. Validate every field, refuse duplicates, compute status by exact `income / members`, save nothing on error, return a clear message. |
+| `getFamily(cnic)` | `cnic: string` | `Family \| undefined` | Lookup support. Returns the saved family or `undefined`; UI must not render its raw CNIC. |
+| `getData()` | none | `DeskData` | Contract. Returns current data for save/restore. |
+| `addStock` / `getStock` / `getLowStockItems` / `distribute` / `getMonthlyReport` | per contract | per contract | Not Feature 01 behavior. Keep the names; implement only when their own specs/tasks require it. |
 
 ## 5. Screens
-<!-- What does the user see and click? -->
-- **Home page (`/`)**:
-  - App name "Ration Desk" and short purpose text.
-  - Clear navigation/link to `/families`.
-- **Families page (`/families`)**:
-  - A form to register a family: Head of family name, CNIC, Phone, Area (select: Naya Nazimabad, Orangi, Korangi, Lyari, Malir), Number of family members, Monthly income (rupees).
-  - A "Register family" (submit) button.
-  - On success: show a clear success message including the eligibility status (eligible / review / not eligible).
-  - On error: show a clear error message explaining what is wrong; keep the user entered values so they can fix them; do not add a family to the list.
-  - A list/table of registered families showing name, **masked CNIC** (`42101-*******-1`), phone, area, members, income, and status. The full CNIC is never shown.
-  - Data shown on the page comes from the desk; persistence wiring (if any) stays outside `lib/ration-desk.ts`.
-
-## 5.1 Frontend architecture / component hierarchy
-- **App Router (existing)**:
-  - `app/layout.tsx` = root layout/shell (metadata, global CSS import, body wrapper).
-  - `app/page.tsx` = home page (server component by default).
-  - `app/families/page.tsx` = Families page (`"use client"` because it manages form/list UI state).
-- **Component hierarchy (small, no new top-level folders)**:
-  - `RootLayout` (`app/layout.tsx`)
-    - page content
-      - `Home` (`app/page.tsx`): header/title + intro + nav link to Families
-      - `FamiliesPage` (`app/families/page.tsx`)
-        - page header (title + helper text)
-        - registration form (labels/inputs/select/button)
-        - feedback message area (success/error)
-        - registered families list/table (or empty state)
-- **State ownership**:
-  - `FamiliesPage` owns UI state only: form field values, message, and displayed families list.
-  - `lib/ration-desk.ts` owns business rules/state transitions via `createRationDesk()`, `registerFamily()`, `getFamily()`, and `maskCnic()`.
-- **No extra component files required for this small feature**; if extraction becomes necessary later, place shared UI components under an existing allowed area (ask first) and keep them presentation-only.
-
-## 5.2 Styling approach (Tailwind CSS) and UI tokens
-- **Tailwind v4 setup (approved)**: `tailwindcss` + `@tailwindcss/postcss` + `postcss.config.mjs`; `app/globals.css` uses `@import "tailwindcss"` and small base styles.
-- **Design tokens (simple, consistent)**:
-  - Colors: neutral slate/stone background + white surfaces + teal/green primary (`teal-700`/`emerald-700` range) + red for errors + green for success + amber for "review" badge.
-  - Typography: system/sans font stack (Tailwind default) with clear hierarchy (`text-2xl/3xl` page title, `text-base` body, `text-sm` helper/error text).
-  - Spacing: Tailwind spacing scale (4/6/8/12/16) for padding/gaps; max content width (`max-w-5xl`/`max-w-6xl`) centered.
-  - Surfaces: cards with border, rounded corners (`rounded-lg`), light shadow.
-  - Controls: consistent input height/padding, visible focus ring (`focus:ring`), disabled styles (`disabled:opacity-50 disabled:cursor-not-allowed`).
-- **Responsive layout rules**:
-  - Mobile (360px+): single-column form, full-width button/inputs, horizontal scroll wrapper for table (`overflow-x-auto`).
-  - Tablet (`md`, 768px+): 2-column form grid for selected fields, larger spacing.
-  - Desktop (`lg`, 1024px+): centered container and comfortable layout width.
-
-## 5.3 UI-to-logic connection (no business rules in presentation)
-- UI collects raw form values and converts only input-control types (string/number from inputs) before calling `registerFamily`.
-- UI calls `desk.registerFamily(input)` and renders based on returned result:
-  - `ok:false` -> show `result.error` (from lib) and keep form values; do not mutate displayed list.
-  - `ok:true` -> show success message with `result.status`, then read saved record via `desk.getFamily(input.cnic)` for list display.
-- UI displays CNIC using `maskCnic(family.cnic)` only; it never renders `family.cnic` directly.
-- UI must not re-implement R1–R10 (validation, duplicate checks, eligibility thresholds, CNIC format rules). All rule decisions come from `lib/ration-desk.ts`.
+- **Home (`/`)**: app title "Ration Desk", short purpose text, and a visible, focusable link/card to `/families`.
+- **Families (`/families`)**: page header with title and helper text; registration form with labeled fields for head of family name, CNIC, phone, area (select of the five allowed areas), members and monthly income, plus a prominent "Register family" button; a feedback area that shows a success message with the eligibility status on `ok:true` and a clear error text near the form on `ok:false` while keeping entered values; and a registered-families list/table showing name, masked CNIC, phone, area, members, income and status, or a friendly empty state ("No families registered yet.").
+- The page reads and writes data only through the desk functions; all validation, duplicate, eligibility and masking decisions come from `lib/ration-desk.ts`.
+- Responsive and accessible behavior is part of the screen: single-column form on mobile (360px+), two-column grid where sensible on tablet (768px+) and a centered readable layout on desktop (1024px+); table container scrolls horizontally on small screens without page-level overflow; every input has a visible label and focus ring; messages are text, not color alone, and use a live region; CNICs are always displayed masked (R9).
 
 ## 6. Test plan
 | Test name | Checks criterion | Test file |
 |---|---|---|
-| `R1-a registers family when head of family name is present` | R1-a | `tests/01-families.test.ts` |
-| `R1-b rejects missing/empty head of family name and saves nothing` | R1-b | `tests/01-families.test.ts` |
-| `R2-a accepts CNIC in 42101-1234567-1 format` | R2-a | `tests/01-families.test.ts` |
+| `R1-a registers a family when head of family name is present` | R1-a | `tests/01-families.test.ts` |
+| `R1-b rejects empty head of family name and saves nothing` | R1-b | `tests/01-families.test.ts` |
+| `R2-a accepts CNIC 42101-1234567-1` | R2-a | `tests/01-families.test.ts` |
 | `R2-b rejects CNIC missing dashes` | R2-b | `tests/01-families.test.ts` |
-| `R2-c rejects CNIC with wrong digit groups` | R2-c | `tests/01-families.test.ts` |
-| `R3-a accepts phone 03001234567 (11 digits, starts with 03)` | R3-a | `tests/01-families.test.ts` |
-| `R3-b rejects phone just below length limit (10 digits)` | R3-b | `tests/01-families.test.ts` |
-| `R3-c accepts phone at length limit (11 digits)` | R3-c | `tests/01-families.test.ts` |
-| `R3-d rejects phone just above length limit (12 digits)` | R3-d | `tests/01-families.test.ts` |
-| `R3-e rejects phone that does not start with 03` | R3-e | `tests/01-families.test.ts` |
+| `R2-c rejects CNIC with only 4 digits before first dash` | R2-c | `tests/01-families.test.ts` |
+| `R3-a accepts phone 03001234567` | R3-a | `tests/01-families.test.ts` |
+| `R3-b rejects 10-digit phone below length limit` | R3-b | `tests/01-families.test.ts` |
+| `R3-c accepts 11-digit phone at length limit` | R3-c | `tests/01-families.test.ts` |
+| `R3-d rejects 12-digit phone above length limit` | R3-d | `tests/01-families.test.ts` |
+| `R3-e rejects 11-digit phone not starting with 03` | R3-e | `tests/01-families.test.ts` |
 | `R4-a accepts allowed area Korangi` | R4-a | `tests/01-families.test.ts` |
-| `R4-b rejects area not in allowed list` | R4-b | `tests/01-families.test.ts` |
-| `R5-a rejects members just below lower limit (0)` | R5-a | `tests/01-families.test.ts` |
-| `R5-b accepts members at lower limit (1)` | R5-b | `tests/01-families.test.ts` |
-| `R5-c accepts members just above lower limit (2)` | R5-c | `tests/01-families.test.ts` |
-| `R5-d accepts members just below upper limit (19)` | R5-d | `tests/01-families.test.ts` |
-| `R5-e accepts members at upper limit (20)` | R5-e | `tests/01-families.test.ts` |
-| `R5-f rejects members just above upper limit (21)` | R5-f | `tests/01-families.test.ts` |
-| `R5-g rejects non-whole-number members (2.5)` | R5-g | `tests/01-families.test.ts` |
-| `R6-a accepts monthly income at lower boundary (0)` | R6-a | `tests/01-families.test.ts` |
-| `R6-b rejects monthly income just below lower boundary (-1)` | R6-b | `tests/01-families.test.ts` |
-| `R6-c accepts monthly income just above lower boundary (1)` | R6-c | `tests/01-families.test.ts` |
-| `R6-d rejects non-whole-number monthly income (15000.50)` | R6-d | `tests/01-families.test.ts` |
+| `R4-b rejects area outside allowed list (Saddar)` | R4-b | `tests/01-families.test.ts` |
+| `R5-a rejects members 0 below lower limit` | R5-a | `tests/01-families.test.ts` |
+| `R5-b accepts members 1 at lower limit` | R5-b | `tests/01-families.test.ts` |
+| `R5-c accepts members 2 just above lower limit` | R5-c | `tests/01-families.test.ts` |
+| `R5-d accepts members 19 just below upper limit` | R5-d | `tests/01-families.test.ts` |
+| `R5-e accepts members 20 at upper limit` | R5-e | `tests/01-families.test.ts` |
+| `R5-f rejects members 21 above upper limit` | R5-f | `tests/01-families.test.ts` |
+| `R5-g rejects non-whole members 2.5` | R5-g | `tests/01-families.test.ts` |
+| `R6-a accepts monthly income 0 at lower boundary` | R6-a | `tests/01-families.test.ts` |
+| `R6-b rejects monthly income -1 below lower boundary` | R6-b | `tests/01-families.test.ts` |
+| `R6-c accepts monthly income 1 above lower boundary` | R6-c | `tests/01-families.test.ts` |
+| `R6-d rejects non-whole monthly income 15000.50` | R6-d | `tests/01-families.test.ts` |
 | `R7-a rejects duplicate CNIC and saves nothing` | R7-a | `tests/01-families.test.ts` |
-| `R7-b accepts a different CNIC when another family is already registered` | R7-b | `tests/01-families.test.ts` |
-| `R8-a marks eligible at 8000 per person boundary (24000/3)` | R8-a | `tests/01-families.test.ts` |
-| `R8-b marks eligible just below 8000 boundary (23999/3)` | R8-b | `tests/01-families.test.ts` |
-| `R8-c marks review just above 8000 boundary (24001/3)` | R8-c | `tests/01-families.test.ts` |
-| `R8-d marks review at 12000 per person boundary (36000/3)` | R8-d | `tests/01-families.test.ts` |
-| `R8-e marks review just below 12000 boundary (35999/3)` | R8-e | `tests/01-families.test.ts` |
-| `R8-f marks not eligible just above 12000 boundary (36001/3)` | R8-f | `tests/01-families.test.ts` |
-| `R8-g marks eligible when income is 0 (0/4)` | R8-g | `tests/01-families.test.ts` |
-| `R9-a masks CNIC 42101-1234567-1 as 42101-*******-1` | R9-a | `tests/01-families.test.ts` |
-| `R9-b masks CNIC 35202-7654321-9 as 35202-*******-9` | R9-b | `tests/01-families.test.ts` |
-| `R10-a invalid input saves nothing and returns clear error` | R10-a | `tests/01-families.test.ts` |
-| `R10-b duplicate CNIC does not change registered family count` | R10-b | `tests/01-families.test.ts` |
-| `R10-c multiple invalid fields save nothing and return clear error` | R10-c | `tests/01-families.test.ts` |
+| `R7-b accepts a different CNIC when one family is registered` | R7-b | `tests/01-families.test.ts` |
+| `R8-a marks 24000/3 eligible at 8000 boundary` | R8-a | `tests/01-families.test.ts` |
+| `R8-b marks 23999/3 eligible below 8000 boundary` | R8-b | `tests/01-families.test.ts` |
+| `R8-c marks 24001/3 review above 8000 boundary` | R8-c | `tests/01-families.test.ts` |
+| `R8-d marks 36000/3 review at 12000 boundary` | R8-d | `tests/01-families.test.ts` |
+| `R8-e marks 35999/3 review below 12000 boundary` | R8-e | `tests/01-families.test.ts` |
+| `R8-f marks 36001/3 not eligible above 12000 boundary` | R8-f | `tests/01-families.test.ts` |
+| `R8-g marks 0/4 eligible with zero income` | R8-g | `tests/01-families.test.ts` |
+| `R9-a masks 42101-1234567-1 as 42101-*******-1` | R9-a | `tests/01-families.test.ts` |
+| `R9-b masks 35202-7654321-9 as 35202-*******-9` | R9-b | `tests/01-families.test.ts` |
+| `R10-a invalid phone saves nothing and returns a clear error` | R10-a | `tests/01-families.test.ts` |
+| `R10-b duplicate CNIC leaves registered count unchanged` | R10-b | `tests/01-families.test.ts` |
+| `R10-c multiple invalid fields save nothing and return a clear error` | R10-c | `tests/01-families.test.ts` |
 
 ## 7. Risks
-- **R8 rounding rule (resolved):** client confirmed exact comparison (no rounding) for `income / members` against 8000/12000. *Mitigation:* spec, tests, and code use the same exact-comparison rule.
-- **Validation order / unclear messages:** if checks run in a confusing order, messages may be unhelpful. *Notice/mitigation:* tests assert save-nothing + clear error behavior (R10) and specific invalid cases; keep messages specific.
-- **Duplicate check uses raw CNIC:** only valid-format CNICs are accepted (R2) so duplicates are compared on the accepted format. *Notice/mitigation:* R7 tests cover duplicate refusal and different-CNIC acceptance.
-- **CNIC exposed on screen:** accidental full-CNIC rendering is a privacy bug. *Notice/mitigation:* R9 tests for `maskCnic`; UI lists use masked value only.
-- **Contract drift:** changing names/inputs/outputs in `lib/ration-desk.ts` would break lead tests. *Notice/mitigation:* keep contract unchanged; only build insides.
-- **Scope creep into DB/login:** client requested DB/login but they are separate features requiring spec + approval. *Notice/mitigation:* keep Feature 01 lib pure; no packages/env vars/DB/auth code in this feature.
+- **R8 boundaries/confirmed rule:** client confirmed exact comparison with no rounding, so 8000 is eligible and 12000 is review. Mitigation: spec, all seven R8 tests and the implementation use the same direct `income / members` comparison.
+- **Unhelpful or inconsistent errors (R10):** a wrong validation order can hide the real problem. Mitigation: tests assert a clear message plus no saved record for each invalid case; keep messages specific to the field.
+- **Partial saves (R10):** a failure must not add a family. Mitigation: R1/R2/R3/R7/R10 tests check that the record count and data do not change on failure.
+- **Duplicate check on raw CNIC (R7):** only valid-format CNICs are accepted (R2), so duplicates compare exact strings. Mitigation: R2 and R7 tests cover both cases.
+- **Full CNIC leaked on screen (R9):** rendering `family.cnic` instead of `maskCnic(...)` is a privacy bug. Mitigation: R9 tests on `maskCnic` and a UI check that the list shows only masked values.
+- **Contract drift:** renaming an export or changing an input/output would break the lead's hidden tests. Mitigation: keep every name, input and output in `lib/ration-desk.ts`; build the insides only.
+- **Scope creep into DB/login:** these are client-requested but separate spec-driven features. Mitigation: no new packages, env vars, database or auth code in Feature 01; UI state stays in memory.
+- **Small-screen overflow/accessibility:** long tables and unlabeled inputs break mobile use. Mitigation: scrollable table container, visible labels/focus states and text messages in the UI tasks.
