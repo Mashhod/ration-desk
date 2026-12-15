@@ -53,8 +53,6 @@ A simple web app for the desk, with 4 features. Build them in this order.
 - R26: Download the report as a CSV file.
 
 ## Not included in this version
-- Deleting or editing families
-- SMS or WhatsApp messages
 - Printing
 
 ## Data
@@ -62,3 +60,18 @@ Use only made-up names, CNICs and phone numbers. Never use real people's details
 
 ## Questions?
 Some details are missing on purpose. Ask us in the client meeting.
+Question 1: Should we add a login page to the application?
+
+Client Answer: Yes.
+
+Question 2: Should we integrate a database for persistent storage?
+
+Client Answer: Yes.
+
+Question 3: Should we add functionality to edit and delete registered families?
+
+Client Answer: Yes.
+
+Question 4: Should we add SMS and WhatsApp notifications/messages?
+
+Client Answer: Yes.
