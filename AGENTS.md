@@ -76,6 +76,7 @@ The lead's tests use these. They are written in `lib/ration-desk.ts`.
 - Keep every name, input and output in `lib/ration-desk.ts`. Build the insides only.
 - `lib/ration-desk.ts` holds the rules only. No React, no localStorage, no database code in it.
 - If a change card adds a new input, add it to `lib/ration-desk.ts` and to this list.
+- Feature 02 additions (approved): `PACKAGES` (data: `small` and `large` requirement records), `getStockStatus(quantity: number)` returns the badge text `Out of stock` / `Low stock` / `In stock`, and `checkPackage(familySize: number, stock: Record<Item, number>)` returns `{ ok: true, package, required, available, enough, shortItems, message }` without changing stock.
 
 <!-- BEGIN:nextjs-agent-rules -->
 

@@ -22,6 +22,16 @@ export default function Home() {
           </p>
           <span className="mt-4 inline-block text-sm font-medium text-teal-700">Open Families &rarr;</span>
         </Link>
+        <Link
+          href="/stock"
+          className="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-teal-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+        >
+          <h2 className="text-lg font-semibold text-slate-900 group-hover:text-teal-800">Stock</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            View ration quantities, add supplies, and check packages without changing stock.
+          </p>
+          <span className="mt-4 inline-block text-sm font-medium text-teal-700">Open Stock &rarr;</span>
+        </Link>
       </div>
     </main>
   );
