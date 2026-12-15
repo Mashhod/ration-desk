@@ -24,10 +24,10 @@ The welfare desk in Karachi needs a reliable way to register families who come f
 - R5: The number of family members must be a whole number from 1 to 20 (inclusive).
 - R6: The monthly income of the whole family must be a whole number of rupees (no fractions, no negative values).
 - R7: The same CNIC cannot be registered twice. A CNIC that is already registered must be refused.
-- R8: Eligibility is decided by income per person (total monthly income divided by number of family members):
-  - up to Rs 8,000 per person: **eligible**
-  - more than Rs 8,000 and up to Rs 12,000 per person: **review** (a supervisor must check; no ration yet)
-  - more than Rs 12,000 per person: **not eligible**
+- R8: Eligibility is decided by income per person using exact comparison (no rounding): `incomePerPerson = total monthly income / number of family members`.
+  - `incomePerPerson <= 8000`: **eligible**
+  - `8000 < incomePerPerson <= 12000`: **review** (a supervisor must check; no ration yet)
+  - `incomePerPerson > 12000`: **not eligible**
 - R9: The full CNIC must never be shown on the screen. When a CNIC is displayed, show it masked like `42101-*******-1` (first 5 digits and last 1 digit visible; the middle 7 digits hidden).
 - R10: If any input is invalid or a rule is broken, save nothing and show a clear message that explains what is wrong.
 
@@ -117,7 +117,7 @@ The welfare desk in Karachi needs a reliable way to register families who come f
 | Should we add functionality to edit and delete registered families? | Yes. (Originally "Not included in this version" in the brief; needs its own rules/acceptance criteria in a separate feature spec unless you decide otherwise.) |
 | Should we add SMS and WhatsApp notifications/messages? | Yes. (Originally "Not included in this version" in the brief; needs its own rules/acceptance criteria in a separate feature spec unless you decide otherwise.) |
 | Is monthly income of 0 allowed? | Yes, confirmed (whole number >= 0). |
-| When income per person is not a whole number, how should it be compared to the 8000/12000 thresholds? | Client requested "roundoff" (instead of exact comparison). **Needs clarification:** round to the nearest whole rupee, round down, round up, or round to a specific number of decimal places? Please confirm the rounding rule. |
+| When income per person is not a whole number, how should it be compared to the 8000/12000 thresholds? | Confirmed: use exact comparison (no rounding). Calculate `incomePerPerson = income / members` and compare directly: `<= 8000` = eligible, `> 8000 and <= 12000` = review, `> 12000` = not eligible. |
 
 ## 8. Change log
 - v1 (2026-12-15): first draft covering R1–R10 with Given/When/Then criteria and boundary cases; recorded client answers about login, database, edit/delete, and SMS/WhatsApp.

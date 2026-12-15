@@ -9,7 +9,7 @@
 - Write tests first in `tests/01-families.test.ts` (Vitest), one test per acceptance criterion (R1-a..R10-c), using made-up data only. Then implement the minimal rule logic to pass them.
 - `registerFamily` validates inputs in a clear order, checks for duplicate CNIC (R7), computes eligibility (R8), saves only when everything is valid (R10), and returns `{ ok: true, status }` or `{ ok: false, error }`. `maskCnic` returns the masked CNIC for display (R9).
 - Build the Families page (`app/families/page.tsx`) to register a family and show the saved families list with masked CNICs and status; the page calls the lib functions and handles storage/state (lib stays pure).
-- Open decision from spec: R8 rounding method for income-per-person is marked "needs clarification". Confirm the rounding rule before writing R8 tests/code; then reflect it in spec + tests.
+- R8 rounding decision (confirmed): use exact comparison (no rounding). Compute `incomePerPerson = income / members` and compare directly to 8000/12000 thresholds.
 
 ## 2. Files
 | File | New or changed | What it does |
@@ -52,7 +52,7 @@ Notes:
 |---|---|---|---|
 | `maskCnic` | `cnic: string` (format `42101-1234567-1`) | `string` like `42101-*******-1` | R9. Never expose full CNIC on screen; mask middle 7 digits. |
 | `createRationDesk` | optional `saved?: DeskData` | `RationDesk` | Contract. Restores saved data when provided; each desk keeps its own data (no sharing). |
-| `registerFamily` (on desk) | `input: FamilyInput` (`name, cnic, phone, area, members, income`) | `Result<{ status: Status }>` | R1–R8, R10. Validate all fields, reject duplicates, compute status by income-per-person (rounding rule must be confirmed for R8), save nothing on any error, return clear error message. |
+| `registerFamily` (on desk) | `input: FamilyInput` (`name, cnic, phone, area, members, income`) | `Result<{ status: Status }>` | R1–R8, R10. Validate all fields, reject duplicates, compute status by income-per-person using exact comparison (`income / members`, no rounding), save nothing on any error, return clear error message. |
 | `getFamily` (on desk) | `cnic: string` | `Family \| undefined` | Supports tests/lookup. Returns the saved family (including status) or `undefined` if not found. Must not be used by UI to display an unmasked CNIC. |
 | `getData` (on desk) | none | `DeskData` | Contract. Returns current desk data for saving/restoring. |
 | `addStock` / `getStock` / `getLowStockItems` / `distribute` / `getMonthlyReport` (on desk) | per contract | per contract | Not Feature 01 behavior; keep contract names. Implement only when their feature specs/tasks require it (do not break Families). |
@@ -109,7 +109,7 @@ Notes:
 | `R10-c multiple invalid fields save nothing and return clear error` | R10-c | `tests/01-families.test.ts` |
 
 ## 7. Risks
-- **R8 rounding rule is unresolved (spec section 7):** "roundoff" was requested but the exact method is not confirmed. Risk: tests/code could pick the wrong rule. *Notice/mitigation:* do not implement R8 until rounding is confirmed; update spec + R8 tests to match the confirmed rule.
+- **R8 rounding rule (resolved):** client confirmed exact comparison (no rounding) for `income / members` against 8000/12000. *Mitigation:* spec, tests, and code use the same exact-comparison rule.
 - **Validation order / unclear messages:** if checks run in a confusing order, messages may be unhelpful. *Notice/mitigation:* tests assert save-nothing + clear error behavior (R10) and specific invalid cases; keep messages specific.
 - **Duplicate check uses raw CNIC:** only valid-format CNICs are accepted (R2) so duplicates are compared on the accepted format. *Notice/mitigation:* R7 tests cover duplicate refusal and different-CNIC acceptance.
 - **CNIC exposed on screen:** accidental full-CNIC rendering is a privacy bug. *Notice/mitigation:* R9 tests for `maskCnic`; UI lists use masked value only.
