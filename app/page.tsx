@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 
 export default function Home() {
   return (
@@ -31,6 +31,16 @@ export default function Home() {
             View ration quantities, add supplies, and check packages without changing stock.
           </p>
           <span className="mt-4 inline-block text-sm font-medium text-teal-700">Open Stock &rarr;</span>
+        </Link>
+        <Link
+          href="/distribution"
+          className="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-teal-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+        >
+          <h2 className="text-lg font-semibold text-slate-900 group-hover:text-teal-800">Distribution</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Look up a family, confirm eligibility and stock, and record ration handouts with slip numbers.
+          </p>
+          <span className="mt-4 inline-block text-sm font-medium text-teal-700">Open Distribution &rarr;</span>
         </Link>
       </div>
     </main>
