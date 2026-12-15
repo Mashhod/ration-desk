@@ -1,9 +1,23 @@
-# Tasks: (feature name)
+# Tasks: Families
 
-- Plan: specs/(folder)/plan.md
+- Plan: specs/01-families/plan.md
 
 > Each task takes 30 minutes or less. Write tests before code. Tick [x] only when the check passes.
 
-- [ ] 1 (R_): ... | Files: ... | Done when: ...
-- [ ] 2 (R_): ... | Files: ... | Done when: ...
-- [ ] Last: run `npm test` and `npm run build`, set the spec status to Done | Done when: both are green
+- [ ] 1 (R1, R10): Add `tests/01-families.test.ts` with R1 tests (R1-a valid name saves, R1-b empty/missing name refused, saves nothing, clear message) using made-up data. | Files: `tests/01-families.test.ts` | Done when: tests exist with R1 IDs and fail only because family logic is not built yet.
+- [ ] 2 (R2, R10): Add R2 CNIC format tests (R2-a accepted format, R2-b missing dashes rejected, R2-c wrong digit groups rejected; invalid cases save nothing + clear message). | Files: `tests/01-families.test.ts` | Done when: R2-a/b/c tests exist with IDs and run (red until implemented).
+- [ ] 3 (R3, R10): Add R3 phone tests (R3-a valid, R3-b 10 digits, R3-c 11 digits, R3-d 12 digits, R3-e not starting with 03; invalid cases save nothing + clear message). | Files: `tests/01-families.test.ts` | Done when: R3-a..e tests exist with IDs and cover the stated boundaries.
+- [ ] 4 (R4, R10): Add R4 area tests (R4-a allowed area Korangi accepted, R4-b area outside allowed list rejected; saves nothing + clear message). | Files: `tests/01-families.test.ts` | Done when: R4-a/b tests exist with IDs.
+- [ ] 5 (R5, R10): Add R5 members tests (R5-a 0, R5-b 1, R5-c 2, R5-d 19, R5-e 20, R5-f 21, R5-g 2.5; invalid cases save nothing + clear message). | Files: `tests/01-families.test.ts` | Done when: R5-a..g tests exist with IDs and boundary values.
+- [ ] 6 (R6, R10): Add R6 monthly income tests (R6-a 0, R6-b -1, R6-c 1, R6-d 15000.50; invalid cases save nothing + clear message). | Files: `tests/01-families.test.ts` | Done when: R6-a..d tests exist with IDs.
+- [ ] 7 (R7, R10): Add R7 duplicate-CNIC tests (R7-a same CNIC refused, saves nothing, count unchanged; R7-b different CNIC accepted). | Files: `tests/01-families.test.ts` | Done when: R7-a/b tests exist with IDs.
+- [ ] 8 (R8): Confirm the R8 rounding rule with the client and update spec R8/section 7 accordingly (blocking). Then add R8 eligibility tests (R8-a 24000/3 eligible, R8-b 23999/3, R8-c 24001/3, R8-d 36000/3 review, R8-e 35999/3, R8-f 36001/3 not eligible, R8-g 0/4 eligible) using the confirmed rounding rule. | Files: `specs/01-families/spec.md`, `tests/01-families.test.ts` | Done when: rounding rule is written in spec and R8-a..g tests exist with IDs matching that rule.
+- [ ] 9 (R9): Add R9 CNIC masking tests (R9-a masks 42101-1234567-1 to 42101-*******-1, R9-b masks 35202-7654321-9 to 35202-*******-9) calling `maskCnic`. | Files: `tests/01-families.test.ts` | Done when: R9-a/b tests exist with IDs.
+- [ ] 10 (R10): Add R10 invalid-input/save-nothing tests (R10-a invalid phone returns clear error and saves nothing, R10-b duplicate submit leaves count unchanged, R10-c multiple invalid fields save nothing and return clear error). | Files: `tests/01-families.test.ts` | Done when: R10-a/b/c tests exist with IDs and confirm no record is saved on failure.
+- [ ] 11 (R9): Implement `maskCnic` in `lib/ration-desk.ts` (keep function name/input/output; no UI/storage). | Files: `lib/ration-desk.ts` | Done when: R9-a/b tests pass.
+- [ ] 12 (R1-R7, R10): Implement `createRationDesk` basic state + `getData`/`getFamily` and `registerFamily` validation for name/CNIC/phone/area/members/income/duplicate; return clear errors and save nothing on invalid input. | Files: `lib/ration-desk.ts` | Done when: R1-R7 and R10 tests pass (except R8 if still blocked on rounding confirmation).
+- [ ] 13 (R8): Implement income-per-person eligibility calculation in `registerFamily` using the confirmed rounding rule; return/save correct status. | Files: `lib/ration-desk.ts` | Done when: R8-a..g tests pass.
+- [ ] 14 (R1-R10): Run focused families tests and fix only issues needed for Feature 01 (do not weaken/delete tests). | Files: `lib/ration-desk.ts`, `tests/01-families.test.ts` (only if test has a proven mismatch with confirmed spec) | Done when: `npm test` passes for `tests/01-families.test.ts`.
+- [ ] 15 (R9, R10): Build Families page UI: registration form, clear success/error messages, and registered-families list showing masked CNIC and status; wire to `createRationDesk`/lib functions (no business rules duplicated in UI). | Files: `app/families/page.tsx`, `app/page.tsx` (only if nav link needed) | Done when: page renders, valid submit shows status, invalid submit shows clear error and does not add a row, and CNICs shown are masked.
+- [ ] 16 (R1-R10): Manual smoke check in browser using made-up data (`Amina Bibi`, `42101-1234567-1`, `03001234567`) for happy path + one invalid case. | Files: (no code changes expected) | Done when: register works, invalid input shows clear message, and no full CNIC appears on screen.
+- [ ] Last (R1-R10): Run `npm test` and `npm run build`, then set `specs/01-families/spec.md` status to Done when the feature is complete and checked. | Files: `specs/01-families/spec.md` | Done when: both commands are green and the spec status is updated.

@@ -116,8 +116,8 @@ The welfare desk in Karachi needs a reliable way to register families who come f
 | Should we integrate a database for persistent storage? | Yes. (Handle as a separate spec-driven feature per AGENTS.md; requires explicit approval before adding packages/env vars like `DATABASE_URL`.) |
 | Should we add functionality to edit and delete registered families? | Yes. (Originally "Not included in this version" in the brief; needs its own rules/acceptance criteria in a separate feature spec unless you decide otherwise.) |
 | Should we add SMS and WhatsApp notifications/messages? | Yes. (Originally "Not included in this version" in the brief; needs its own rules/acceptance criteria in a separate feature spec unless you decide otherwise.) |
-| Is monthly income of 0 allowed? | Assumed yes (whole number >= 0). Please confirm. |
-| When income per person is not a whole number, do we compare the exact value to 8000/12000 thresholds? | Assumed yes (exact comparison). Please confirm. |
+| Is monthly income of 0 allowed? | Yes, confirmed (whole number >= 0). |
+| When income per person is not a whole number, how should it be compared to the 8000/12000 thresholds? | Client requested "roundoff" (instead of exact comparison). **Needs clarification:** round to the nearest whole rupee, round down, round up, or round to a specific number of decimal places? Please confirm the rounding rule. |
 
 ## 8. Change log
 - v1 (2026-12-15): first draft covering R1–R10 with Given/When/Then criteria and boundary cases; recorded client answers about login, database, edit/delete, and SMS/WhatsApp.
