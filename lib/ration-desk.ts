@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Ration Desk: the business rules.
  *
  * This file is the "contract". The lead's hidden tests call these exact names,
@@ -47,6 +47,16 @@ export type MonthlyReport = {
   notServed: string[]; // CNICs of eligible families not served in this month, in the order they were registered
 };
 
+export type DistributionRecord = {
+  slip: number;
+  date: string;
+  cnic: string; // masked for display
+  headName: string;
+  familySize: number;
+  packageSize: PackageSize;
+  items: Stock;
+};
+
 /** All saved data. The page saves this (for example in localStorage) and gives it back next time. */
 export type DeskData = unknown;
 
@@ -66,18 +76,31 @@ export type RationDesk = {
   getStock(): Record<Item, number>;
   getLowStockItems(): Item[];
   distribute(cnic: string, date: string): Result<{ slip: string; package: Record<Item, number> }>; // date like "2026-12-14"
+  getDistributionHistory(): DistributionRecord[];
   getMonthlyReport(month: string): MonthlyReport; // month like "2026-12"
   getData(): DeskData;
+};
+
+type DistributionState = {
+  slip: number;
+  date: string;
+  cnic: string; // full CNIC kept internally for month checks; never shown on screen
+  headName: string;
+  familySize: number;
+  packageSize: PackageSize;
+  items: Stock;
 };
 
 type DeskState = {
   families: Family[];
   stock: Stock;
+  distributions: DistributionState[];
 };
 
 const CNIC_FORMAT = "42101-1234567-1";
 const CNIC_PATTERN = /^\d{5}-\d{7}-\d$/;
 const PHONE_PATTERN = /^03\d{9}$/;
+const DATE_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
 
 function isWholeNumber(value: number): boolean {
   return Number.isInteger(value);
@@ -107,6 +130,70 @@ function restoreStock(saved: unknown): Stock {
     }
   }
   return stock;
+}
+
+function isValidDate(value: string): boolean {
+  if (!DATE_PATTERN.test(value)) return false;
+  const [yearText, monthText, dayText] = value.split("-");
+  const year = Number(yearText);
+  const month = Number(monthText);
+  const day = Number(dayText);
+  if (!Number.isInteger(year) || !Number.isInteger(month) || !Number.isInteger(day)) return false;
+  if (month < 1 || month > 12) return false;
+  const maxDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return day >= 1 && day <= maxDay;
+}
+
+function monthKey(date: string): string {
+  return date.slice(0, 7);
+}
+
+function restoreDistributions(saved: unknown): DistributionState[] {
+  if (!saved || typeof saved !== "object") return [];
+  const maybe = (saved as { distributions?: unknown }).distributions;
+  if (!Array.isArray(maybe)) return [];
+
+  const result: DistributionState[] = [];
+  for (const item of maybe) {
+    if (!item || typeof item !== "object") continue;
+    const d = item as Partial<DistributionState> & { items?: unknown };
+    if (
+      typeof d.slip !== "number" ||
+      !Number.isInteger(d.slip) ||
+      d.slip < 1 ||
+      typeof d.date !== "string" ||
+      !isValidDate(d.date) ||
+      typeof d.cnic !== "string" ||
+      typeof d.headName !== "string" ||
+      typeof d.familySize !== "number" ||
+      (d.packageSize !== "small" && d.packageSize !== "large") ||
+      !d.items ||
+      typeof d.items !== "object"
+    ) {
+      continue;
+    }
+    const items = emptyStock();
+    let validItems = true;
+    for (const key of ITEMS) {
+      const qty = (d.items as Record<string, unknown>)[key];
+      if (typeof qty !== "number" || !Number.isFinite(qty) || qty < 0) {
+        validItems = false;
+        break;
+      }
+      items[key] = qty;
+    }
+    if (!validItems) continue;
+    result.push({
+      slip: d.slip,
+      date: d.date,
+      cnic: d.cnic,
+      headName: d.headName,
+      familySize: d.familySize,
+      packageSize: d.packageSize,
+      items,
+    });
+  }
+  return result;
 }
 
 /** Shared status rule for every item: 0 out, 1-10 low, 11+ in stock. */
@@ -159,12 +246,12 @@ function getEligibilityStatus(members: number, income: number): Status {
 
 function restoreState(saved?: DeskData): DeskState {
   if (!saved || typeof saved !== "object") {
-    return { families: [], stock: emptyStock() };
+    return { families: [], stock: emptyStock(), distributions: [] };
   }
 
   const maybeState = saved as { families?: unknown };
   if (!Array.isArray(maybeState.families)) {
-    return { families: [], stock: restoreStock(saved) };
+    return { families: [], stock: restoreStock(saved), distributions: restoreDistributions(saved) };
   }
 
   const families = maybeState.families.filter((item): item is Family => {
@@ -186,6 +273,7 @@ function restoreState(saved?: DeskData): DeskState {
   return {
     families: families.map((family) => ({ ...family })),
     stock: restoreStock(saved),
+    distributions: restoreDistributions(saved),
   };
 }
 
@@ -296,8 +384,76 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return ITEMS.filter((item) => getStockStatus(state.stock[item]) !== "In stock");
     },
 
-    distribute(_cnic: string, _date: string): Result<{ slip: string; package: Record<Item, number> }> {
-      throw new Error("Not built yet");
+    distribute(cnic: string, date: string): Result<{ slip: string; package: Record<Item, number> }> {
+      if (typeof date !== "string" || !isValidDate(date)) {
+        return { ok: false, error: "Date must be in YYYY-MM-DD format." };
+      }
+
+      const family = state.families.find((item) => item.cnic === cnic);
+      if (!family) {
+        return { ok: false, error: "This CNIC is not registered." };
+      }
+
+      if (family.status === "review") {
+        return {
+          ok: false,
+          error: "This family is in review. A supervisor must check first. No ration can be given yet.",
+        };
+      }
+      if (family.status === "not_eligible") {
+        return { ok: false, error: "This family is not eligible for ration." };
+      }
+
+      const month = monthKey(date);
+      const alreadyReceived = state.distributions.some(
+        (record) => record.cnic === cnic && monthKey(record.date) === month,
+      );
+      if (alreadyReceived) {
+        return { ok: false, error: "This family has already received ration this calendar month." };
+      }
+
+      const packageCheck = checkPackage(family.members, state.stock);
+      if (!packageCheck.ok) {
+        return { ok: false, error: packageCheck.error };
+      }
+      if (!packageCheck.enough) {
+        return {
+          ok: false,
+          error: `Insufficient stock. Not enough: ${packageCheck.shortItems.join(", ")}.`,
+        };
+      }
+
+      for (const item of ITEMS) {
+        state.stock[item] -= packageCheck.required[item];
+      }
+
+      const slipNumber = state.distributions.length + 1;
+      state.distributions.push({
+        slip: slipNumber,
+        date,
+        cnic: family.cnic,
+        headName: family.name,
+        familySize: family.members,
+        packageSize: packageCheck.package,
+        items: { ...packageCheck.required },
+      });
+
+      return { ok: true, slip: String(slipNumber), package: { ...packageCheck.required } };
+    },
+
+    getDistributionHistory(): DistributionRecord[] {
+      return state.distributions
+        .slice()
+        .reverse()
+        .map((record) => ({
+          slip: record.slip,
+          date: record.date,
+          cnic: maskCnic(record.cnic),
+          headName: record.headName,
+          familySize: record.familySize,
+          packageSize: record.packageSize,
+          items: { ...record.items },
+        }));
     },
 
     getMonthlyReport(_month: string): MonthlyReport {
@@ -308,6 +464,10 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return {
         families: state.families.map((family) => ({ ...family })),
         stock: { ...state.stock },
+        distributions: state.distributions.map((record) => ({
+          ...record,
+          items: { ...record.items },
+        })),
       };
     },
   };
