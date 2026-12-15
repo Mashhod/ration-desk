@@ -1,7 +1,10 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: light;
+}
+
 body {
+  margin: 0;
   font-family: Arial, Helvetica, sans-serif;
-  max-width: 960px;
-  margin: 24px auto;
-  padding: 0 16px;
-  color: #1c2430;
 }
