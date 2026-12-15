@@ -1,8 +1,28 @@
+import Link from "next/link";
+
 export default function Home() {
   return (
-    <main>
-      <h1>Ration Desk</h1>
-      <p>Not built yet. First write AGENTS.md, then the spec for your first feature.</p>
+    <main className="py-8 sm:py-12">
+      <p className="text-sm font-semibold uppercase tracking-wide text-teal-700">Welfare desk</p>
+      <h1 className="mt-2 text-3xl font-bold tracking-tight text-slate-900 sm:text-4xl">
+        Ration Desk
+      </h1>
+      <p className="mt-4 max-w-2xl text-base leading-7 text-slate-600">
+        Register families, confirm eligibility, and keep ration desk records clear and private.
+      </p>
+
+      <div className="mt-10 grid gap-4 sm:max-w-md">
+        <Link
+          href="/families"
+          className="group rounded-xl border border-slate-200 bg-white p-6 shadow-sm transition hover:border-teal-300 hover:shadow-md focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+        >
+          <h2 className="text-lg font-semibold text-slate-900 group-hover:text-teal-800">Families</h2>
+          <p className="mt-2 text-sm leading-6 text-slate-600">
+            Register a family, check eligibility, and view saved records with masked CNICs.
+          </p>
+          <span className="mt-4 inline-block text-sm font-medium text-teal-700">Open Families &rarr;</span>
+        </Link>
+      </div>
     </main>
   );
 }

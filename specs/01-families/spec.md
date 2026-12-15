@@ -118,6 +118,49 @@ The welfare desk in Karachi needs a reliable way to register families who come f
 | Should we add SMS and WhatsApp notifications/messages? | Yes. (Originally "Not included in this version" in the brief; needs its own rules/acceptance criteria in a separate feature spec unless you decide otherwise.) |
 | Is monthly income of 0 allowed? | Yes, confirmed (whole number >= 0). |
 | When income per person is not a whole number, how should it be compared to the 8000/12000 thresholds? | Confirmed: use exact comparison (no rounding). Calculate `incomePerPerson = income / members` and compare directly: `<= 8000` = eligible, `> 8000 and <= 12000` = review, `> 12000` = not eligible. |
+| Can we use Tailwind CSS for the UI? | Yes (confirmed). Use Tailwind v4 with Next.js App Router (`tailwindcss` + `@tailwindcss/postcss` + `postcss.config.mjs`, and `@import "tailwindcss"` in `app/globals.css`). Requires explicit package approval (recorded here). |
+| What is the UI visual direction and language? | Clean, simple welfare-desk look with calm green/teal accent, neutral background, clear typography. English-only UI. No logo required; use "Ration Desk" name. |
+| Should the UI add persistence (localStorage/DB) now? | No. Keep current in-memory desk state for this feature/UI work. Business rules stay in `lib/ration-desk.ts`; no DB/auth/localStorage rule logic added. |
+| Which responsive sizes must be supported? | Mobile (360px+), tablet (768px+), desktop (1024px+) with the same features available on all sizes. |
 
-## 8. Change log
+## 8. UI/UX requirements (Families feature)
+
+### Layout structure
+- **Global layout (`app/layout.tsx`)**: simple page shell with max-width content area, comfortable padding, and consistent background/text styles.
+- **Home (`/`)**: clear app title, short purpose text, and a visible link/card to the Families page.
+- **Families (`/families`)**: page header (title + short helper text), registration form card/section, feedback message area, and registered-families list/table section.
+- **Form layout**: labeled fields in a single column on mobile; two-column grid for suitable fields on tablet/desktop. Primary action button ("Register family") is visually prominent.
+- **List layout**: on mobile show readable stacked rows/cards or a horizontally scrollable table container; on tablet/desktop show a full table. The list must never force the page to break layout.
+
+### Responsive breakpoints
+- **Mobile (base, 360px+)**: single-column form, full-width inputs/buttons, stacked content, table/list scrolls horizontally if needed.
+- **Tablet (`md`, 768px+)**: increased spacing, form fields can use 2 columns where sensible, table has more room.
+- **Desktop (`lg`, 1024px+)**: content centered with max width, comfortable whitespace, table/list fully readable.
+
+### Interactive states
+- **Default**: all inputs editable; submit button enabled.
+- **Validation/error (R10)**: when `registerFamily` returns `ok:false`, show a clear error message near the form (visible color + text), keep entered values, and do not add a row.
+- **Success**: when registration succeeds, show a clear success message including eligibility status (Eligible/Review/Not eligible) and clear the form.
+- **Empty list**: when no families are registered, show a friendly empty-state message ("No families registered yet.").
+- **Populated list**: show saved families with masked CNIC and status.
+- **Disabled**: disabled controls (if any) must look disabled and be non-interactive; submit button may show a disabled/loading style only while a submit handler is in progress (if implemented).
+- **Loading**: no remote loading state is required for current in-memory flow; if a loading state is added later, it must be visible and not block understanding of the page.
+
+### Accessibility basics
+- Every input has a visible `<label>` and usable name.
+- Form errors/success messages are text (not color-only) and announced via an appropriate live region (e.g. `role="status"` / `aria-live="polite"`).
+- Keyboard navigation works for links, inputs, select, and button in logical order.
+- Focus states are clearly visible.
+- Use semantic elements (`main`, `header/section`, `h1/h2`, `form`, `table`/list structure).
+- Color contrast must remain readable for text, buttons, and status/error messages.
+- CNIC must never be displayed in full (R9); UI uses `maskCnic`.
+
+### Out of scope (UI work for this feature)
+- No login/auth UI, DB persistence, edit/delete family UI, SMS/WhatsApp UI.
+- No new business rules in components; validation/eligibility/masking rules remain in `lib/ration-desk.ts`.
+- No new routes beyond existing home/families unless required by a future approved spec.
+- No animation libraries or design-system packages beyond approved Tailwind setup.
+
+## 9. Change log
 - v1 (2026-12-15): first draft covering R1–R10 with Given/When/Then criteria and boundary cases; recorded client answers about login, database, edit/delete, and SMS/WhatsApp.
+- v2 (2026-12-15): confirmed R8 exact comparison (no rounding). Added UI/UX requirements (layout, responsive breakpoints, interactive states, accessibility, out-of-scope) and recorded Tailwind/UI decisions.
