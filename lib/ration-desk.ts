@@ -15,6 +15,9 @@ export const ITEMS = ["flour", "rice", "sugar", "oil", "daal"] as const;
 export type Area = (typeof AREAS)[number];
 export type Item = (typeof ITEMS)[number];
 export type Status = "eligible" | "review" | "not_eligible";
+export type Stock = Record<Item, number>;
+export type PackageSize = "small" | "large";
+export type StockStatus = "Out of stock" | "Low stock" | "In stock";
 
 /** What the volunteer types when registering a family. */
 export type FamilyInput = {
@@ -32,6 +35,11 @@ export type Family = FamilyInput & { status: Status };
 export type Fail = { ok: false; error: string };
 export type Result<T = object> = ({ ok: true } & T) | Fail;
 
+export const PACKAGES: Record<PackageSize, Stock> = {
+  small: { flour: 10, rice: 5, sugar: 2, oil: 2, daal: 2 },
+  large: { flour: 20, rice: 10, sugar: 4, oil: 4, daal: 4 },
+};
+
 export type MonthlyReport = {
   familiesServed: number;
   byArea: Record<Area, number>; // every area, 0 if nobody was served there
@@ -41,6 +49,15 @@ export type MonthlyReport = {
 
 /** All saved data. The page saves this (for example in localStorage) and gives it back next time. */
 export type DeskData = unknown;
+
+export type PackageCheck = Result<{
+  package: PackageSize;
+  required: Stock;
+  available: Stock;
+  enough: boolean;
+  shortItems: Item[];
+  message: string;
+}>;
 
 export type RationDesk = {
   registerFamily(input: FamilyInput): Result<{ status: Status }>;
@@ -55,6 +72,7 @@ export type RationDesk = {
 
 type DeskState = {
   families: Family[];
+  stock: Stock;
 };
 
 const CNIC_FORMAT = "42101-1234567-1";
@@ -63,6 +81,57 @@ const PHONE_PATTERN = /^03\d{9}$/;
 
 function isWholeNumber(value: number): boolean {
   return Number.isInteger(value);
+}
+
+function isItem(value: string): value is Item {
+  return (ITEMS as readonly string[]).includes(value);
+}
+
+function emptyStock(): Stock {
+  return { flour: 0, rice: 0, sugar: 0, oil: 0, daal: 0 };
+}
+
+function restoreStock(saved: unknown): Stock {
+  const stock = emptyStock();
+  if (!saved || typeof saved !== "object") {
+    return stock;
+  }
+  const maybeStock = (saved as { stock?: unknown }).stock;
+  if (!maybeStock || typeof maybeStock !== "object") {
+    return stock;
+  }
+  for (const item of ITEMS) {
+    const quantity = (maybeStock as Record<string, unknown>)[item];
+    if (typeof quantity === "number" && Number.isFinite(quantity) && quantity >= 0) {
+      stock[item] = quantity;
+    }
+  }
+  return stock;
+}
+
+/** Shared status rule for every item: 0 out, 1-10 low, 11+ in stock. */
+export function getStockStatus(quantity: number): StockStatus {
+  if (quantity <= 0) return "Out of stock";
+  if (quantity <= 10) return "Low stock";
+  return "In stock";
+}
+
+/** Preview/check only: compares a package with stock and never changes stock. */
+export function checkPackage(familySize: number, current: Stock): PackageCheck {
+  if (typeof familySize !== "number" || !Number.isInteger(familySize) || familySize < 1) {
+    return { ok: false, error: "Family size must be a whole number of 1 or more." };
+  }
+
+  const size: PackageSize = familySize >= 5 ? "large" : "small";
+  const required = { ...PACKAGES[size] };
+  const available = { ...current };
+  const shortItems = ITEMS.filter((item) => available[item] < required[item]);
+  const enough = shortItems.length === 0;
+  const message = enough
+    ? `The ${size} package can be given. Stock is enough.`
+    : `The ${size} package cannot be given. Not enough: ${shortItems.join(", ")}.`;
+
+  return { ok: true, package: size, required, available, enough, shortItems, message };
 }
 
 function isValidCnic(cnic: string): boolean {
@@ -90,12 +159,12 @@ function getEligibilityStatus(members: number, income: number): Status {
 
 function restoreState(saved?: DeskData): DeskState {
   if (!saved || typeof saved !== "object") {
-    return { families: [] };
+    return { families: [], stock: emptyStock() };
   }
 
   const maybeState = saved as { families?: unknown };
   if (!Array.isArray(maybeState.families)) {
-    return { families: [] };
+    return { families: [], stock: restoreStock(saved) };
   }
 
   const families = maybeState.families.filter((item): item is Family => {
@@ -114,7 +183,10 @@ function restoreState(saved?: DeskData): DeskState {
     );
   });
 
-  return { families: families.map((family) => ({ ...family })) };
+  return {
+    families: families.map((family) => ({ ...family })),
+    stock: restoreStock(saved),
+  };
 }
 
 /** Hides the middle of a CNIC: "42101-1234567-1" becomes "42101-*******-1". */
@@ -204,16 +276,24 @@ export function createRationDesk(saved?: DeskData): RationDesk {
       return family ? { ...family } : undefined;
     },
 
-    addStock(_item: string, _quantity: number): Result {
-      throw new Error("Not built yet");
+    addStock(item: string, quantity: number): Result {
+      if (!isItem(item)) {
+        return { ok: false, error: "Choose one of the stock items: flour, rice, sugar, oil, daal." };
+      }
+      if (typeof quantity !== "number" || !Number.isFinite(quantity) || !isWholeNumber(quantity) || quantity <= 0) {
+        return { ok: false, error: "Quantity must be a whole number greater than 0." };
+      }
+
+      state.stock[item] += quantity;
+      return { ok: true };
     },
 
     getStock(): Record<Item, number> {
-      throw new Error("Not built yet");
+      return { ...state.stock };
     },
 
     getLowStockItems(): Item[] {
-      throw new Error("Not built yet");
+      return ITEMS.filter((item) => getStockStatus(state.stock[item]) !== "In stock");
     },
 
     distribute(_cnic: string, _date: string): Result<{ slip: string; package: Record<Item, number> }> {
@@ -227,6 +307,7 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     getData(): DeskData {
       return {
         families: state.families.map((family) => ({ ...family })),
+        stock: { ...state.stock },
       };
     },
   };

@@ -1,7 +1,7 @@
 # Spec: Stock (Ration Inventory)
 
 - Feature: 02 Stock
-- Status: Draft
+- Status: Done
 
 > A spec says WHAT and WHY. No code, file names or libraries.
 
