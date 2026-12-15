@@ -77,6 +77,7 @@ The lead's tests use these. They are written in `lib/ration-desk.ts`.
 - `lib/ration-desk.ts` holds the rules only. No React, no localStorage, no database code in it.
 - If a change card adds a new input, add it to `lib/ration-desk.ts` and to this list.
 - Feature 02 additions (approved): `PACKAGES` (data: `small` and `large` requirement records), `getStockStatus(quantity: number)` returns the badge text `Out of stock` / `Low stock` / `In stock`, and `checkPackage(familySize: number, stock: Record<Item, number>)` returns `{ ok: true, package, required, available, enough, shortItems, message }` without changing stock.
+- Feature 03 additions (approved): `DistributionRecord` type `{ slip: number; date: string; cnic: string /* masked */; headName: string; familySize: number; packageSize: PackageSize; items: Record<Item, number> }` (successful distributions only). `RationDesk` gets `getDistributionHistory(): DistributionRecord[]` returning successful distribution records for display (masked CNIC, never full; refused attempts never included). Existing `distribute(cnic: string, date: string): Result<{ slip: string; package: Record<Item, number> }>` name/input/output stays unchanged.
 
 <!-- BEGIN:nextjs-agent-rules -->
 
