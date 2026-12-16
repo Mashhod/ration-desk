@@ -8,10 +8,10 @@
 Write 2 or 3 lines.
 
 ## Features
-- [ ] Feature 1: Families
-- [ ] Feature 2: Stock
-- [ ] Feature 3: Distribution day
-- [ ] Feature 4: Monthly report
+- [x] Feature 1: Families
+- [x] Feature 2: Stock
+- [x] Feature 3: Distribution day
+- [x] Feature 4: Monthly report
 - [ ] Change 1
 - [ ] Change 2
 - [ ] Optional level 2: database
@@ -30,4 +30,4 @@ npm test
 ```
 
 ## Made by
-Your name, roll no. SMIT BootCamp 8.0
+Mashood Bin Shahid, roll no. SMIT BootCamp 8.0
