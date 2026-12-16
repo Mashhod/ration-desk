@@ -456,8 +456,51 @@ export function createRationDesk(saved?: DeskData): RationDesk {
         }));
     },
 
-    getMonthlyReport(_month: string): MonthlyReport {
-      throw new Error("Not built yet");
+    getMonthlyReport(month: string): MonthlyReport {
+      const monthPattern = /^\d{4}-\d{2}$/;
+      const safeMonth = typeof month === "string" && monthPattern.test(month) ? month : "";
+
+      const byArea = {} as Record<Area, number>;
+      for (const area of AREAS) {
+        byArea[area] = 0;
+      }
+
+      const stockUsed = emptyStock();
+      const servedCnics = new Set<string>();
+
+      if (safeMonth) {
+        for (const record of state.distributions) {
+          if (monthKey(record.date) !== safeMonth) continue;
+          servedCnics.add(record.cnic);
+
+          const family = state.families.find((item) => item.cnic === record.cnic);
+          if (family && isAllowedArea(family.area)) {
+            byArea[family.area] += 1;
+          }
+
+          for (const item of ITEMS) {
+            stockUsed[item] += record.items[item];
+          }
+        }
+      }
+
+      const notServed: string[] = [];
+      for (const family of state.families) {
+        if (family.status !== "eligible") continue;
+        if (safeMonth && servedCnics.has(family.cnic)) continue;
+        if (!safeMonth) {
+          // Invalid month: don't produce a misleading not-served list based on unknown period.
+          continue;
+        }
+        notServed.push(family.cnic);
+      }
+
+      return {
+        familiesServed: servedCnics.size,
+        byArea,
+        stockUsed,
+        notServed,
+      };
     },
 
     getData(): DeskData {
@@ -472,3 +515,70 @@ export function createRationDesk(saved?: DeskData): RationDesk {
     },
   };
 }
+
+export type MonthlyReportNotServedRow = {
+  name: string;
+  cnicMasked: string;
+  area: string;
+  members: number;
+  packageSize: PackageSize;
+};
+
+function csvEscape(value: string | number): string {
+  const text = String(value);
+  if (/[",\n]/.test(text)) {
+    return `"${text.replace(/"/g, '""')}"`;
+  }
+  return text;
+}
+
+function csvLine(values: Array<string | number>): string {
+  return values.map(csvEscape).join(",");
+}
+
+export function buildMonthlyReportCsv(
+  report: MonthlyReport,
+  month: string,
+  notServedRows: MonthlyReportNotServedRow[],
+): string {
+  const lines: string[] = [];
+
+  lines.push(csvLine(["Summary"]));
+  lines.push(csvLine(["Month", month]));
+  lines.push(csvLine(["Families served", report.familiesServed]));
+  lines.push("");
+
+  lines.push(csvLine(["By Area"]));
+  lines.push(csvLine(["Area", "Families served"]));
+  for (const area of AREAS) {
+    lines.push(csvLine([area, report.byArea[area] ?? 0]));
+  }
+  lines.push("");
+
+  lines.push(csvLine(["Item Usage"]));
+  lines.push(csvLine(["Item", "Quantity used", "Unit"]));
+  const units: Record<Item, string> = {
+    flour: "kg",
+    rice: "kg",
+    sugar: "kg",
+    oil: "litres",
+    daal: "kg",
+  };
+  for (const item of ITEMS) {
+    lines.push(csvLine([item, report.stockUsed[item] ?? 0, units[item]]));
+  }
+  lines.push("");
+
+  lines.push(csvLine(["Eligible Not Served"]));
+  lines.push(csvLine(["Name", "CNIC", "Area", "Members", "Package size"]));
+  if (notServedRows.length === 0) {
+    lines.push(csvLine(["None", "", "", "", ""]));
+  } else {
+    for (const row of notServedRows) {
+      lines.push(csvLine([row.name, row.cnicMasked, row.area, row.members, row.packageSize]));
+    }
+  }
+
+  return lines.join("\n");
+}
+

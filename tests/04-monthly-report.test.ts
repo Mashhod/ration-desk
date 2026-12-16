@@ -673,8 +673,8 @@ function seedR26Data(desk: ReturnType<typeof createRationDesk>) {
     expect(desk.registerFamily(family)).toEqual({ ok: true, status: "eligible" });
   }
 
-  // Need stock for: 2 small + 1 large in 2026-12, and 1 small in 2026-11 (extra context)
-  addStockForPackages(desk, 3, 1);
+  // Need stock for: 2 small + 1 large in 2026-12, and 1 large in 2026-11 (Bilal is 6 members = large).
+  addStockForPackages(desk, 2, 2);
 
   // 2026-12: 2 Small (Ayesha, Fatima) + 1 Large (Nadia) = 3 families served
   expect(desk.distribute("42101-1234567-1", "2026-12-02").ok).toBe(true);
